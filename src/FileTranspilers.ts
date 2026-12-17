@@ -1,21 +1,22 @@
-import type { Editor, FunctionStatement, BrsFile, BscFile, Identifier, CallExpression, Expression, ReturnStatement, Statement, AssignmentStatement } from 'brighterscript';
-import { isBrsFile, Parser, WalkMode, createVisitor, util as bscUtil, isExpressionStatement, GroupingExpression, createToken, TokenKind } from 'brighterscript';
+import type { Editor, FunctionStatement, BrsFile, BscFile, Identifier, CallExpression, Expression, ReturnStatement, Statement, AssignmentStatement, Program } from 'brighterscript';
+import { isBrsFile, Parser, WalkMode, createVisitor, util as bscUtil, isExpressionStatement, TokenKind } from 'brighterscript';
 
 import { BrsTranspileState } from 'brighterscript/dist/parser/BrsTranspileState';
 import { SourceNode } from 'source-map';
 
 export class FileTranspiler {
-	public preprocess(file: BscFile, editor: Editor, annotatedFunctions: Map<string, FunctionStatement>) {
+	public preprocess(program: Program, file: BscFile, editor: Editor, annotatedFunctions: Map<string, FunctionStatement>) {
 		if (isBrsFile(file)) {
-			this.walkBscExpressions(file, editor, annotatedFunctions);
+			this.walkBscExpressions(program, file, editor, annotatedFunctions);
 		}
 	}
-	private walkBscExpressions(file: BrsFile, editor: Editor, annotatedFunctions: Map<string, FunctionStatement>) {
+	private walkBscExpressions(program: Program, file: BrsFile, editor: Editor, annotatedFunctions: Map<string, FunctionStatement>) {
+		const { brs } = program.factory.ast;
 		file.ast.walk(createVisitor({
 			CallExpression: (call) => {
 				const parts = bscUtil.getAllDottedGetParts(call.callee);
 				return (
-					this.inlineCall(file, editor, call, parts ?? [], annotatedFunctions)
+					this.inlineCall(brs, file, editor, call, parts ?? [], annotatedFunctions)
 				);
 			}
 		}), {
@@ -24,7 +25,7 @@ export class FileTranspiler {
 		});
 	}
 
-	private inlineCall(file: BrsFile, editor: Editor, call: CallExpression, parts: Identifier[], annotatedFunctions: Map<string, FunctionStatement>) {
+	private inlineCall(brs: Program['factory']['ast']['brs'], file: BrsFile, editor: Editor, call: CallExpression, parts: Identifier[], annotatedFunctions: Map<string, FunctionStatement>) {
 		const fullFunctionName = parts?.map(x => x.text).join('.').toLowerCase();
 		const annotatedFunction = annotatedFunctions.get(fullFunctionName);
 		if (annotatedFunction) {
@@ -52,9 +53,9 @@ export class FileTranspiler {
 			if (isExpressionStatement(call.parent)) {
 				return clonedStatement.value;
 			} else {
-				return new GroupingExpression({
-					leftParen: createToken(TokenKind.LeftParen),
-					rightParen: createToken(TokenKind.RightParen),
+				return brs.createGroupingExpression({
+					leftParen: brs.createToken(TokenKind.LeftParen),
+					rightParen: brs.createToken(TokenKind.RightParen),
 					expression: clonedStatement.value!
 				});
 			}

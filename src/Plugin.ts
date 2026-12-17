@@ -22,6 +22,6 @@ export class Plugin implements CompilerPlugin {
 	}
 
 	beforePrepareFile(event: BeforePrepareFileEvent) {
-		this.fileTranspiler.preprocess(event.file, event.editor, this.fileValidator.annotatedFunctions);
+		this.fileTranspiler.preprocess(event.program, event.file, event.editor, this.fileValidator.annotatedFunctions);
 	}
 }
